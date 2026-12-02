@@ -348,9 +348,9 @@
         <!-- 2. Local Library Media -->
         {#if showLibrary}
             <Command.Group heading="Media Library" class="text-xs font-semibold text-zinc-400">
-                {#each libraryResults as item (item.id)}
+                {#each libraryResults as item (`${item.riven_id}-${item.id}`)}
                     <Command.Item
-                        value={`library-${item.id}`}
+                        value={`library-${item.riven_id}-${item.id}`}
                         onSelect={() => handleLibrarySelect(item)}
                         class="group flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm text-zinc-200 transition-colors aria-selected:bg-white/10 aria-selected:text-white">
                         <div class="flex min-w-0 items-center gap-3">
