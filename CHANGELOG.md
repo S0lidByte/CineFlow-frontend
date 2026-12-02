@@ -1,5 +1,57 @@
 # Changelog
 
+## [1.42.1](https://github.com/S0lidByte/CineFlow-frontend/compare/riven-frontend-v1.42.0...riven-frontend-v1.42.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **routing:** fix command center TV/episode routing and remove blind TMDB-&gt;TVDB fallback ([#157](https://github.com/S0lidByte/CineFlow-frontend/issues/157)) ([9dc1b98](https://github.com/S0lidByte/CineFlow-frontend/commit/9dc1b985a2c6da672be9b258809ea94ce986fc2e))
+* **scrape:** fix batch completion, multi-episode mapping, auto-scrape await, and TV empty guard ([#155](https://github.com/S0lidByte/CineFlow-frontend/issues/155)) ([4a8d55e](https://github.com/S0lidByte/CineFlow-frontend/commit/4a8d55e45b5a9f71bff2b6d926184169eb161688))
+
+## [1.42.0](https://github.com/S0lidByte/CineFlow-frontend/compare/riven-frontend-v1.41.0...riven-frontend-v1.42.0) (2026-11-29)
+
+
+### Features
+
+* **stream:** expose CDN upstream throughput and disable reverse-proxy stream buffering ([#154](https://github.com/S0lidByte/CineFlow-frontend/issues/154)) ([2610579](https://github.com/S0lidByte/CineFlow-frontend/commit/2610579c72fa18321c8dc2625a1312bb8e994a8b))
+
+
+### Bug Fixes
+
+* **settings:** remove forced restart on ops settings save to align with dynamic runtime propagation ([2899c15](https://github.com/S0lidByte/CineFlow-frontend/commit/2899c1568c7f545e3ca6992f60dc191f19e94348))
+
+## [1.41.0](https://github.com/S0lidByte/CineFlow-frontend/compare/riven-frontend-v1.40.1...riven-frontend-v1.41.0) (2026-11-21)
+
+
+### Features
+
+* **activity:** enable TV show season and episode selection in attach transfer modal ([d013027](https://github.com/S0lidByte/CineFlow-frontend/commit/d013027fd5c493dc9a659300fe672ab2dacd8638))
+* **settings:** add Real-Debrid Cloudflare CDN guidance card and tab recommendations ([4495991](https://github.com/S0lidByte/CineFlow-frontend/commit/44959917928af1aa728b25a073b7fea25d4c6c26))
+
+
+### Bug Fixes
+
+* **activity:** extract season_number and episode_number from extended item details ([6ac0784](https://github.com/S0lidByte/CineFlow-frontend/commit/6ac0784b33f1106f22bf8912597bb00b8609e269))
+
+## [1.40.1](https://github.com/S0lidByte/CineFlow-frontend/compare/riven-frontend-v1.40.0...riven-frontend-v1.40.1) (2026-11-16)
+
+
+### Bug Fixes
+
+* **scrape:** refine uncached badge presentation and Real-Debrid cloud caching feedback ([bd94966](https://github.com/S0lidByte/CineFlow-frontend/commit/bd949661fff2c735c4aae7f7c35181adc62467a7))
+
+## [1.40.0](https://github.com/S0lidByte/CineFlow-frontend/compare/riven-frontend-v1.39.0...riven-frontend-v1.40.0) (2026-11-13)
+
+
+### Features
+
+* **settings:** trigger backend restart on operations save and mark ops tab restartRequired ([271b7bc](https://github.com/S0lidByte/CineFlow-frontend/commit/271b7bc917698421b04f587d70029a49366f4eeb))
+
+
+### Documentation
+
+* update VFS caching and prefetch settings guide and changelog ([680f548](https://github.com/S0lidByte/CineFlow-frontend/commit/680f5488405cbdd9b4489a8ee85e53d00f03cc38))
+
 ## [1.39.0](https://github.com/S0lidByte/CineFlow-frontend/compare/riven-frontend-v1.38.0...riven-frontend-v1.39.0) (2026-11-11)
 
 

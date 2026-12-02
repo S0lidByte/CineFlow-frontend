@@ -209,7 +209,16 @@ console.log("Running Universal Command Center (VIS-003) Unit Tests...");
 
     // resolveItemHref
     assert.equal(resolveItemHref(libItem), "/details/media/157336/movie");
-    assert.equal(resolveItemHref(tmdbItem), "/details/media/1399/show");
+    assert.equal(resolveItemHref(tmdbItem), "/details/media/1399/tv");
+    assert.equal(
+        resolveItemHref({
+            ...libItem,
+            id: "121361",
+            media_type: "show",
+            indexer: "tvdb"
+        }),
+        "/details/media/121361/tv?indexer=tvdb"
+    );
 }
 
 // =========================================================================

@@ -106,6 +106,11 @@ async function tmdbToTvdb(options: ResolveOptions): Promise<ResolveResult> {
         return { id: tmdbId, resolved: false };
     }
 
+    if (!Number.isInteger(tmdbId) || tmdbId <= 0) {
+        logger.warn(`Invalid TMDB ID for TVDB resolution: ${id}`);
+        return { id, resolved: false };
+    }
+
     // Primary: TMDB external_ids
     try {
         // Try to extract from existing data first
@@ -141,22 +146,6 @@ async function tmdbToTvdb(options: ResolveOptions): Promise<ResolveResult> {
             }
         } catch (e) {
             logger.warn(`TVDB remote_id search failed for ${id}:`, e);
-        }
-
-        // Final fallback: Check if TMDB ID exists as a TVDB series ID directly
-        // (sometimes IDs match between systems)
-        try {
-            const { data, error } = await providers.tvdb.GET("/series/{id}", {
-                params: { path: { id: tmdbId } },
-                headers: { Authorization: `Bearer ${tvdbToken}` },
-                fetch: customFetch
-            });
-
-            if (!error && data?.data?.id) {
-                return { id: Number(data.data.id), resolved: true };
-            }
-        } catch {
-            // Series doesn't exist with this ID, that's fine
         }
     }
 

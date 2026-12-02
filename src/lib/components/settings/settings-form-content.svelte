@@ -64,7 +64,7 @@
         icons,
         delayedMs: 500,
         timeoutMs: 30000,
-        onSuccess: (result: { type: string }) => {
+        onSuccess: (result) => {
             if (result.type === "success") {
                 const tab = getTabById(activeTabId);
                 if (tab?.restartRequired) {
