@@ -107,6 +107,7 @@
     let magnetLink = $state("");
     let streams = $state<{ magnet: string; stream: Stream }[]>([]);
     let currentSessionMagnet: string | null = null;
+    let autoScrapeGeneration = 0;
 
     async function handleComplete() {
         if (!currentSessionMagnet) return;
@@ -578,6 +579,7 @@
     }
 
     async function handleAutoScrape() {
+        const requestGeneration = autoScrapeGeneration;
         loading = true;
         error = null;
 
@@ -620,15 +622,21 @@
             );
 
             toast.success(successMsg);
-            open = false;
-            resetFlow();
+            if (requestGeneration === autoScrapeGeneration) {
+                open = false;
+                resetFlow();
+            }
             await invalidateAll();
         } catch (e) {
             const errorMsg = e instanceof Error ? e.message : "An error occurred";
-            error = errorMsg;
+            if (requestGeneration === autoScrapeGeneration) {
+                error = errorMsg;
+            }
             toast.error(errorMsg);
         } finally {
-            loading = false;
+            if (requestGeneration === autoScrapeGeneration) {
+                loading = false;
+            }
         }
     }
 
@@ -1032,6 +1040,7 @@
         }
 
         if (!open) {
+            autoScrapeGeneration += 1;
             untrack(() => {
                 resetFlow();
             });

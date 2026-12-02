@@ -154,7 +154,16 @@ export function buildSelectionContainer(mappings: FileMapping[]): Container {
             debridFile.file_id !== null
                 ? String(debridFile.file_id)
                 : mapping.filename || mapping.file_id;
-        const containerKey = preferredKey in container ? mapping.file_id : preferredKey;
+        let containerKey = preferredKey;
+        if (containerKey in container) {
+            const baseFallback = mapping.file_id || preferredKey;
+            containerKey = baseFallback;
+            let collisionIndex = 1;
+            while (containerKey in container) {
+                containerKey = `${baseFallback}:${collisionIndex}`;
+                collisionIndex += 1;
+            }
+        }
         container[containerKey] = debridFile;
     }
     return container;

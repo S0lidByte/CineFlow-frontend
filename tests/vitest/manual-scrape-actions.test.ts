@@ -289,3 +289,17 @@ test("syncEpisodeInput clears episodes cleanly without null elements and handles
 
     expect(getActionError("Upstream gateway error", "Fallback")).toBe("Upstream gateway error");
 });
+
+test("buildSelectionContainer guarantees unique keys for colliding ID-less filenames", () => {
+    const mappings = [
+        createFileMapping({ file_id: null, filename: "idless-2:x", filesize: 100 }, undefined, 0),
+        createFileMapping({ file_id: null, filename: "x", filesize: 200 }, undefined, 1),
+        createFileMapping({ file_id: null, filename: "x", filesize: 300 }, undefined, 2)
+    ];
+
+    const container = buildSelectionContainer(mappings);
+    const values = Object.values(container);
+
+    expect(Object.keys(container)).toHaveLength(3);
+    expect(values.map((entry) => entry.filesize)).toEqual([100, 200, 300]);
+});
