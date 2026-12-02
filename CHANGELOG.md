@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.42.1](https://github.com/S0lidByte/CineFlow-frontend/compare/riven-frontend-v1.42.0...riven-frontend-v1.42.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **routing:** fix command center TV/episode routing and remove blind TMDB-&gt;TVDB fallback ([#157](https://github.com/S0lidByte/CineFlow-frontend/issues/157)) ([9dc1b98](https://github.com/S0lidByte/CineFlow-frontend/commit/9dc1b985a2c6da672be9b258809ea94ce986fc2e))
+* **scrape:** fix batch completion, multi-episode mapping, auto-scrape await, and TV empty guard ([#155](https://github.com/S0lidByte/CineFlow-frontend/issues/155)) ([4a8d55e](https://github.com/S0lidByte/CineFlow-frontend/commit/4a8d55e45b5a9f71bff2b6d926184169eb161688))
+
 ## [1.42.0](https://github.com/S0lidByte/CineFlow-frontend/compare/riven-frontend-v1.41.0...riven-frontend-v1.42.0) (2026-11-29)
 
 
