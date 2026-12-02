@@ -38,10 +38,12 @@ export interface ScrapeSeasonRequest extends AutoScrapeRequestPayload {
  */
 export interface FileMapping {
     file_id: string;
+    hasNumericFileId?: boolean;
     filename: string;
     filesize: number;
     season?: number;
     episode?: number;
+    episodes?: number[];
     download_url?: string | null;
 }
 
