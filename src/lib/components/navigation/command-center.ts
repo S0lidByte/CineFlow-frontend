@@ -28,6 +28,8 @@ export interface CommandLibraryItem {
     year: string | number;
     media_type: "movie" | "show" | "season" | "episode" | "unknown";
     indexer: "tmdb" | "tvdb";
+    season_number?: number | null;
+    episode_number?: number | null;
     state?: string | null;
     poster_path?: string | null;
     category: "library";
@@ -397,20 +399,59 @@ export function formatOperationDetails(item: CommandOperationItem): string {
  */
 export function resolveItemHref(item: CommandLibraryItem | CommandTmdbItem): string {
     if (item.category === "library") {
-        const type = item.media_type === "show" || item.media_type === "season" ? "show" : "movie";
-        return `/details/media/${item.id}/${type}`;
+        const isTv =
+            item.media_type === "show" ||
+            item.media_type === "season" ||
+            item.media_type === "episode" ||
+            (item.media_type === "unknown" && item.indexer === "tvdb");
+        const routeType = isTv ? "tv" : "movie";
+        const params = new URLSearchParams();
+
+        if (isTv && item.indexer === "tvdb") {
+            params.set("indexer", "tvdb");
+        }
+
+        if (
+            (item.media_type === "season" || item.media_type === "episode") &&
+            typeof item.season_number === "number" &&
+            Number.isInteger(item.season_number) &&
+            item.season_number > 0
+        ) {
+            params.set("season", String(item.season_number));
+            if (
+                item.media_type === "episode" &&
+                typeof item.episode_number === "number" &&
+                Number.isInteger(item.episode_number) &&
+                item.episode_number > 0
+            ) {
+                params.set("episode", String(item.episode_number));
+            }
+        }
+
+        const query = params.toString();
+        return `/details/media/${item.id}/${routeType}${query ? `?${query}` : ""}`;
     }
-    const type = item.media_type === "tv" ? "show" : "movie";
-    return `/details/media/${item.id}/${type}`;
+
+    if (item.media_type === "person") {
+        return `/details/entity/${item.id}/person`;
+    }
+
+    const routeType = item.media_type === "tv" ? "tv" : "movie";
+    return `/details/media/${item.id}/${routeType}`;
 }
 
 interface RawLibraryResponseItem {
-    id: number;
+    id: number | string;
     type?: string;
     title?: string;
     tmdb_id?: number | string | null;
     tvdb_id?: number | string | null;
-    parent_ids?: { tvdb_id?: number | string | null } | null;
+    season_number?: number | null;
+    episode_number?: number | null;
+    parent_ids?: {
+        tvdb_id?: number | string | null;
+        tmdb_id?: number | string | null;
+    } | null;
     aired_at?: string | null;
     state?: string | null;
     poster_path?: string | null;
@@ -447,11 +488,19 @@ export async function searchLibraryItems(
                     id = item.tmdb_id ? String(item.tmdb_id) : null;
                     indexer = "tmdb";
                 } else if (item.type === "show") {
-                    id = item.tvdb_id ? String(item.tvdb_id) : null;
-                    indexer = "tvdb";
+                    if (item.tvdb_id) {
+                        id = String(item.tvdb_id);
+                        indexer = "tvdb";
+                    } else if (item.tmdb_id) {
+                        id = String(item.tmdb_id);
+                        indexer = "tmdb";
+                    }
                 } else if (item.parent_ids?.tvdb_id) {
                     id = String(item.parent_ids.tvdb_id);
                     indexer = "tvdb";
+                } else if (item.parent_ids?.tmdb_id) {
+                    id = String(item.parent_ids.tmdb_id);
+                    indexer = "tmdb";
                 }
 
                 if (!id) return null;
@@ -465,14 +514,25 @@ export async function searchLibraryItems(
                     rawType === "episode"
                         ? rawType
                         : "unknown";
+                const parsedRivenId = Number(item.id);
 
                 return {
                     id,
-                    riven_id: item.id,
+                    riven_id: Number.isFinite(parsedRivenId) ? parsedRivenId : 0,
                     title: item.title || "Untitled",
                     year: Number.isNaN(year) ? "N/A" : year,
                     media_type,
                     indexer,
+                    season_number:
+                        typeof item.season_number === "number" &&
+                        Number.isFinite(item.season_number)
+                            ? item.season_number
+                            : null,
+                    episode_number:
+                        typeof item.episode_number === "number" &&
+                        Number.isFinite(item.episode_number)
+                            ? item.episode_number
+                            : null,
                     state: item.state || null,
                     poster_path: item.poster_path || null,
                     category: "library",
