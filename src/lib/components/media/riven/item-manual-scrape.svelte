@@ -7,8 +7,6 @@
     import type { components, operations } from "$lib/providers/riven";
     import {
         type Stream,
-        type DebridFile,
-        type Container,
         type FileMapping,
         type ParsedTitleData,
         type BatchSession
@@ -55,7 +53,17 @@
     import ExternalLink from "@lucide/svelte/icons/external-link";
     import StreamItem from "./stream-item.svelte";
     import SeasonSelector, { type SeasonInfo } from "./season-selector.svelte";
-    import { runManualScrapeActions } from "./manual-scrape-actions";
+    import {
+        buildFileDataPayload,
+        buildSelectionContainer,
+        canCompleteMappings,
+        parseFileId,
+        resolveMappingsFromStartSession,
+        runBatchScrapeSessions,
+        runManualScrapeActions,
+        submitAutoScrape,
+        syncEpisodeInput
+    } from "./manual-scrape-actions";
     import { createScopedLogger } from "$lib/logger";
 
     const logger = createScopedLogger("manual-scrape");
@@ -100,17 +108,6 @@
     let streams = $state<{ magnet: string; stream: Stream }[]>([]);
     let currentSessionMagnet: string | null = null;
 
-    function parseFileId(value: string | number | undefined): number {
-        if (value === undefined || value === null) {
-            throw new Error("File ID is undefined or null");
-        }
-        const parsed = typeof value === "number" ? value : parseInt(value, 10);
-        if (isNaN(parsed)) {
-            throw new Error(`Invalid file ID: ${value}`);
-        }
-        return parsed;
-    }
-
     async function handleComplete() {
         if (!currentSessionMagnet) return;
 
@@ -118,63 +115,14 @@
         error = null;
 
         try {
-            // Step 1: Select files (Stateless Download logic)
-            const container: Container = {};
-            selectedFilesMappings.forEach((mapping) => {
-                const fId = parseFileId(mapping.file_id);
-                container[fId] = {
-                    file_id: fId,
-                    filename: mapping.filename,
-                    filesize: mapping.filesize,
-                    download_url: mapping.download_url ?? undefined
-                };
-            });
+            const container = buildSelectionContainer(selectedFilesMappings);
 
             if (!sessionData?.session_id) {
                 throw new Error("No active session found");
             }
             const sessionId = sessionData.session_id;
 
-            // Action 1: Select Files
-            // Action 1.5: Update Attributes (Map files to episodes/movies)
-            let fileDataPayload:
-                | components["schemas"]["DebridFile"]
-                | components["schemas"]["ShowFileData"]
-                | null = null;
-
-            if (mediaType === "movie") {
-                const mapping = selectedFilesMappings[0];
-                if (mapping) {
-                    fileDataPayload = {
-                        file_id: parseFileId(mapping.file_id),
-                        filename: mapping.filename,
-                        filesize: mapping.filesize,
-                        download_url: mapping.download_url
-                    };
-                }
-            } else {
-                // TV Shows
-                const showData: components["schemas"]["ShowFileData"] = {};
-                selectedFilesMappings.forEach((m) => {
-                    if (m.season !== undefined && m.episode !== undefined) {
-                        const seasonKey = String(m.season);
-                        const episodeKey = String(m.episode);
-                        if (!showData[seasonKey]) {
-                            showData[seasonKey] = {};
-                        }
-                        showData[seasonKey][episodeKey] = {
-                            file_id: parseFileId(m.file_id),
-                            filename: m.filename,
-                            filesize: m.filesize,
-                            download_url: m.download_url
-                        };
-                    }
-                });
-
-                if (Object.keys(showData).length > 0) {
-                    fileDataPayload = showData;
-                }
-            }
+            const fileDataPayload = buildFileDataPayload(selectedFilesMappings, mediaType);
 
             await runManualScrapeActions({
                 selectFiles: () =>
@@ -464,52 +412,21 @@
             });
 
             if (data) {
-                const sData = data;
-                let mappings: FileMapping[];
+                const mappings = await resolveMappingsFromStartSession(data, (filenames) =>
+                    providers.riven.POST("/api/v1/scrape/parse", {
+                        body: filenames
+                    })
+                );
 
-                if (
-                    sData.containers &&
-                    sData.containers.files &&
-                    sData.containers.files.length > 0
-                ) {
-                    const files = sData.containers.files;
-                    const filenames = files.reduce<string[]>((acc: string[], f: DebridFile) => {
-                        if (f.filename != null) acc.push(f.filename);
-                        return acc;
-                    }, []);
-
-                    // Only call parseTorrentTitles if we have valid filenames
-                    if (filenames.length > 0) {
-                        const { data: parseData } = await providers.riven.POST(
-                            "/api/v1/scrape/parse",
-                            {
-                                body: filenames
-                            }
-                        );
-
-                        if (parseData) {
-                            mappings = files.map((file: DebridFile, idx: number) => {
-                                const parsed = parseData.data[idx] as ParsedTitleData;
-                                return {
-                                    file_id: file.file_id?.toString() ?? "",
-                                    filename: file.filename ?? "",
-                                    filesize: file.filesize ?? 0,
-                                    season: parsed.seasons?.[0],
-                                    episode: parsed.episodes?.[0],
-                                    download_url: file.download_url
-                                };
-                            });
-
-                            batchSessions.push({
-                                sessionId: sData.session_id, // Use actual session ID
-                                magnet,
-                                stream,
-                                sessionData: sData,
-                                mappings,
-                                status: "pending"
-                            });
-                        }
-                    }
+                if (mappings.length > 0) {
+                    batchSessions.push({
+                        sessionId: data.session_id,
+                        magnet,
+                        stream,
+                        sessionData: data,
+                        mappings,
+                        status: "pending"
+                    });
                 }
             }
         } catch (e) {
@@ -678,67 +595,34 @@
                 body.ranking_overrides = rankingOverrides;
             }
 
+            let autoBody: AutoScrapeRequest = body;
             if (
                 mediaType === "tv" &&
                 seasons.length > 0 &&
                 selectedSeasons.size > 0 &&
                 selectedSeasons.size < seasons.length
             ) {
-                // Extract all body properties except media_type to build the typed season request
                 // eslint-disable-next-line @typescript-eslint/no-unused-vars
                 const { media_type: _mediaType, ...restBody } = body;
-                // Use AutoScrapeRequest
-                const seasonBody: AutoScrapeRequest = {
+                autoBody = {
                     ...restBody,
                     media_type: "tv",
                     season_numbers: Array.from(selectedSeasons)
                 };
-
-                // Fire and forget - don't await this
-                providers.riven
-                    .POST("/api/v1/scrape/auto", {
-                        body: seasonBody
-                    })
-                    .then(({ error: sErr }) => {
-                        if (sErr) {
-                            const errorMsg =
-                                (sErr as { message?: string; detail?: string }).message ||
-                                (sErr as { message?: string; detail?: string }).detail ||
-                                "Failed to start auto scrape";
-                            toast.error(errorMsg);
-                        }
-                    })
-                    .catch((e) => {
-                        logger.error("Auto scrape failed", e);
-                        toast.error("An error occurred starting the scrape");
-                    });
-
-                toast.success("Media item requested successfully!");
-                open = false;
-                loading = false;
-                return;
             }
 
-            // Fire and forget - non-blocking
-            providers.riven
-                .POST("/api/v1/scrape/auto", {
-                    body: body
-                })
-                .then(({ error: err }) => {
-                    if (err) {
-                        // @ts-expect-error - API error shape may have .message or .detail but is not strictly typed
-                        const errorMsg = err.message || err.detail || "Failed to start auto scrape";
-                        toast.error(errorMsg);
-                    }
-                })
-                .catch((e) => {
-                    const errorMsg = e instanceof Error ? e.message : "An error occurred";
-                    toast.error(errorMsg);
-                });
+            const successMsg = await submitAutoScrape(
+                (requestBody) =>
+                    providers.riven.POST("/api/v1/scrape/auto", {
+                        body: requestBody
+                    }),
+                autoBody
+            );
 
-            toast.success("Media item requested successfully!");
-            open = false; // Close dialog immediately
-            loading = false;
+            toast.success(successMsg);
+            open = false;
+            resetFlow();
+            await invalidateAll();
         } catch (e) {
             const errorMsg = e instanceof Error ? e.message : "An error occurred";
             error = errorMsg;
@@ -802,33 +686,7 @@
                     return;
                 }
 
-                const sData = data;
-                let mappings: FileMapping[];
                 currentSessionMagnet = magnet;
-
-                if (sData.parsed_files && sData.parsed_files.length > 0) {
-                    const files = sData.parsed_files;
-                    mappings = files.map((file, idx: number) => {
-                        const pm = file.parsed_metadata as ParsedTitleData;
-                        return {
-                            file_id: file.file_id?.toString() || idx.toString(),
-                            filename: file.filename || "",
-                            filesize: file.filesize || 0,
-                            season: pm?.seasons?.[0],
-                            episode: pm?.episodes?.[0]
-                        };
-                    });
-
-                    batchSessions.push({
-                        sessionId: sData.torrent_info?.infohash || magnet,
-                        magnet,
-                        stream: streams.find((s) => s.magnet === magnet)?.stream as Stream,
-                        sessionData: sData,
-                        mappings,
-                        status: "pending"
-                    });
-                }
-
                 sessionData = data;
                 if (allowUncached) {
                     toast.success(
@@ -1062,8 +920,8 @@
     }
 
     async function handleSelectAllFiles() {
-        if (!sessionData?.parsed_files || sessionData.parsed_files.length === 0) {
-            error = "No files available to select";
+        if (!sessionData) {
+            error = "No active session found";
             toast.error(error);
             return;
         }
@@ -1072,21 +930,18 @@
         error = null;
 
         try {
-            const files = sessionData.parsed_files || [];
+            const mappings = await resolveMappingsFromStartSession(sessionData, (filenames) =>
+                providers.riven.POST("/api/v1/scrape/parse", {
+                    body: filenames
+                })
+            );
+            if (mappings.length === 0) {
+                error = "No files available to select";
+                toast.error(error);
+                return;
+            }
 
-            // Fix season/episode indexing
-            selectedFilesMappings = files.map((file, idx: number) => {
-                const pm = file.parsed_metadata as ParsedTitleData;
-                return {
-                    file_id: file.file_id?.toString() || idx.toString(),
-                    filename: file.filename || "",
-                    filesize: file.filesize || 0,
-                    season: pm?.seasons?.[0],
-                    episode: pm?.episodes?.[0],
-                    download_url: file.download_url ?? undefined
-                };
-            });
-
+            selectedFilesMappings = mappings;
             step = 3;
             toast.success("Files selected!");
         } catch (e) {
@@ -1110,54 +965,29 @@
         };
 
         try {
-            for (let i = 0; i < batchSessions.length; i++) {
-                const session = batchSessions[i];
-                batchProgress = {
-                    current: i + 1,
-                    total: batchSessions.length,
-                    message: `Processing ${i + 1}/${batchSessions.length}`
-                };
-
-                try {
-                    // Step 1: Select files (Stateless Download logic)
-                    const container: Container = {};
-                    session.mappings.forEach((mapping) => {
-                        const fId = parseFileId(mapping.file_id);
-                        container[fId] = {
-                            file_id: fId,
-                            filename: mapping.filename,
-                            filesize: mapping.filesize
-                        };
-                    });
-
-                    // Use unified session endpoint with select_files and update_attributes actions
-                    await providers.riven.POST("/api/v1/scrape/session/{session_id}", {
+            const { succeeded, failed } = await runBatchScrapeSessions({
+                sessions: batchSessions,
+                mediaType,
+                postAction: (sessionId, body) =>
+                    providers.riven.POST("/api/v1/scrape/session/{session_id}", {
                         params: {
-                            path: { session_id: session.sessionId }
+                            path: { session_id: sessionId }
                         },
-                        body: {
-                            action: "select_files",
-                            files: container
-                        }
-                    });
-
-                    // Complete the session
-                    await providers.riven.POST("/api/v1/scrape/session/{session_id}", {
-                        params: {
-                            path: { session_id: session.sessionId }
-                        },
-                        body: {
-                            action: "complete"
-                        }
-                    });
-
-                    // Update session status
-                    session.status = "completed";
-                } catch (e) {
-                    logger.error(`Failed to process session ${session.sessionId}`, e);
-                    session.status = "error";
-                    session.error = e instanceof Error ? e.message : "Unknown error";
+                        body
+                    }),
+                onProgress: (current, total, message) => {
+                    batchProgress = { current, total, message };
+                },
+                onError: (session, err) => {
+                    logger.error(`Failed to process session ${session.sessionId}`, err);
                 }
+            });
+
+            if (failed > 0) {
+                const msg = `${succeeded} session(s) completed, ${failed} failed`;
+                error = msg;
+                toast.error(msg);
+                return;
             }
 
             toast.success("Batch processing finished!");
@@ -1166,7 +996,9 @@
             await invalidateAll();
         } catch (e) {
             logger.error("Batch completion failed", e);
-            toast.error("Batch completion failed");
+            const errorMsg = e instanceof Error ? e.message : "Batch completion failed";
+            error = errorMsg;
+            toast.error(errorMsg);
         } finally {
             loading = false;
             batchProgress = null;
@@ -1183,12 +1015,13 @@
     }
 
     function canProceedToComplete(): boolean {
-        if (mediaType === "movie") {
-            return selectedFilesMappings.length > 0;
-        }
-        // For TV shows, ensure all files have season and episode numbers
-        return selectedFilesMappings.every(
-            (mapping) => mapping.season !== undefined && mapping.episode !== undefined
+        return canCompleteMappings(selectedFilesMappings, mediaType);
+    }
+
+    function canProceedBatchComplete(): boolean {
+        return (
+            batchSessions.length > 0 &&
+            batchSessions.every((session) => canCompleteMappings(session.mappings, mediaType))
         );
     }
 
@@ -1941,8 +1774,21 @@
                                                     type="number"
                                                     min="0"
                                                     bind:value={mapping.episode}
+                                                    oninput={(e) =>
+                                                        syncEpisodeInput(
+                                                            mapping,
+                                                            e.currentTarget.value
+                                                        )}
                                                     placeholder="Episode"
                                                     class="mt-1" />
+                                                {#if (mapping.episodes?.length ?? 0) > 1}
+                                                    <p
+                                                        class="text-muted-foreground mt-1 text-[11px]">
+                                                        Multi-episode: {mapping.episodes?.join(
+                                                            ", "
+                                                        )}
+                                                    </p>
+                                                {/if}
                                             </div>
                                         </div>
                                     {/if}
@@ -1992,7 +1838,18 @@
                                         class="bg-primary/10 text-primary rounded px-2 py-0.5 text-xs"
                                         >#{sIdx + 1}</span>
                                     <span class="truncate">{session.stream.raw_title}</span>
+                                    {#if session.status === "completed"}
+                                        <Badge variant="outline" class="ml-auto text-[10px]"
+                                            >Done</Badge>
+                                    {:else if session.status === "error"}
+                                        <Badge variant="destructive" class="ml-auto text-[10px]"
+                                            >Failed</Badge>
+                                    {/if}
                                 </h3>
+
+                                {#if session.error}
+                                    <p class="text-destructive pl-2 text-xs">{session.error}</p>
+                                {/if}
 
                                 <div class="space-y-2 pl-2">
                                     {#each session.mappings as mapping, mIdx (mapping.file_id)}
@@ -2022,6 +1879,8 @@
                                                                 id={`s-${sIdx}-${mIdx}`}
                                                                 type="number"
                                                                 min="0"
+                                                                disabled={loading ||
+                                                                    session.status === "completed"}
                                                                 bind:value={mapping.season}
                                                                 placeholder="S"
                                                                 class="mt-1 h-7 text-xs" />
@@ -2034,9 +1893,24 @@
                                                                 id={`e-${sIdx}-${mIdx}`}
                                                                 type="number"
                                                                 min="0"
+                                                                disabled={loading ||
+                                                                    session.status === "completed"}
                                                                 bind:value={mapping.episode}
+                                                                oninput={(e) =>
+                                                                    syncEpisodeInput(
+                                                                        mapping,
+                                                                        e.currentTarget.value
+                                                                    )}
                                                                 placeholder="E"
                                                                 class="mt-1 h-7 text-xs" />
+                                                            {#if (mapping.episodes?.length ?? 0) > 1}
+                                                                <p
+                                                                    class="text-muted-foreground mt-1 text-[10px]">
+                                                                    Multi-ep: {mapping.episodes?.join(
+                                                                        ", "
+                                                                    )}
+                                                                </p>
+                                                            {/if}
                                                         </div>
                                                     </div>
                                                 {/if}
@@ -2050,7 +1924,7 @@
 
                     <Button
                         onclick={handleBatchComplete}
-                        disabled={loading}
+                        disabled={loading || !canProceedBatchComplete()}
                         variant="secondary"
                         class="border-primary/50 text-primary hover:bg-primary/10 hover:text-primary hover:border-primary w-full border bg-transparent">
                         {#if loading}
