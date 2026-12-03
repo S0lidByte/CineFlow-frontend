@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.42.2](https://github.com/S0lidByte/CineFlow-frontend/compare/riven-frontend-v1.42.1...riven-frontend-v1.42.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **search,library,stream:** Batch B13b — TVDB search/token guard, library fallbacks, AniList schema & SSE abort ([#159](https://github.com/S0lidByte/CineFlow-frontend/issues/159)) ([379f062](https://github.com/S0lidByte/CineFlow-frontend/commit/379f062c10466a49fb2a1d6670eef1dd86692adb))
+
 ## [1.42.1](https://github.com/S0lidByte/CineFlow-frontend/compare/riven-frontend-v1.42.0...riven-frontend-v1.42.1) (2026-12-02)
 
 
