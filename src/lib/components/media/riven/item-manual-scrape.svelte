@@ -74,13 +74,7 @@
         externalId: string;
         mediaType: "tv" | "movie";
         variant?:
-            | "ghost"
-            | "default"
-            | "link"
-            | "destructive"
-            | "outline"
-            | "secondary"
-            | undefined;
+            "ghost" | "default" | "link" | "destructive" | "outline" | "secondary" | undefined;
         size?: "default" | "sm" | "lg" | "icon" | "icon-sm" | "icon-lg" | undefined;
         class?: string;
         seasons?: SeasonInfo[];

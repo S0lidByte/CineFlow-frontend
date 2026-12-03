@@ -391,9 +391,7 @@
                                         value={rankingPackValue(profile)}
                                         onchange={(e) => {
                                             const v = e.currentTarget.value as
-                                                | ""
-                                                | "ranking"
-                                                | "ranking_anime";
+                                                "" | "ranking" | "ranking_anime";
                                             setField(key, "ranking_pack", v === "" ? null : v);
                                         }}>
                                         {#each RANKING_PACK_OPTIONS as opt (opt.value)}

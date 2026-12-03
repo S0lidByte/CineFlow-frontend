@@ -88,13 +88,13 @@
         side = "bottom",
         align = "end",
         sideOffset = 4
-    } = $props<{
+    }: {
         class?: string;
         variant?: "default" | "destructive" | "outline" | "secondary" | "ghost" | "link";
         side?: "top" | "right" | "bottom" | "left";
         align?: "start" | "center" | "end";
         sideOffset?: number;
-    }>();
+    } = $props();
 </script>
 
 <Popover.Root bind:open>

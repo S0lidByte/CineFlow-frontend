@@ -16,13 +16,7 @@
         ids: (string | null | undefined)[];
         isPaused?: boolean;
         variant?:
-            | "ghost"
-            | "default"
-            | "link"
-            | "destructive"
-            | "outline"
-            | "secondary"
-            | undefined;
+            "ghost" | "default" | "link" | "destructive" | "outline" | "secondary" | undefined;
         size?: "default" | "sm" | "lg" | "icon" | "icon-sm" | "icon-lg" | undefined;
         class?: string;
         ariaLabel?: string;

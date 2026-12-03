@@ -17535,8 +17535,7 @@ export interface operations {
                  */
                 count_specials?: string;
                 "last_activity (optional, string, `aired`) ... used to calculate last_episode and next_episode":
-                    | "aired"
-                    | "collected";
+                    "aired" | "collected";
             };
             header?: {
                 /**
@@ -17728,8 +17727,7 @@ export interface operations {
                  */
                 count_specials?: string;
                 "last_activity (optional, string, `aired`) ... used to calculate last_episode and next_episode":
-                    | "aired"
-                    | "watched";
+                    "aired" | "watched";
             };
             header?: {
                 /**

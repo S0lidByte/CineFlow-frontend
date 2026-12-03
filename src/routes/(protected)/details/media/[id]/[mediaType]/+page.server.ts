@@ -166,8 +166,7 @@ function showIdentitiesMatch(left: ShowIdentity, right: ShowIdentity): boolean {
 }
 
 export type MediaDetails =
-    | { type: "movie"; details: ParsedMovieDetails }
-    | { type: "tv"; details: ParsedShowDetails };
+    { type: "movie"; details: ParsedMovieDetails } | { type: "tv"; details: ParsedShowDetails };
 
 async function getTraktData(fetch: typeof globalThis.fetch, mediaId: string, isMovie: boolean) {
     const idType = isMovie ? "tmdb" : "tvdb";

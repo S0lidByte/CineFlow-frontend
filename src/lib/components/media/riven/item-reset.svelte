@@ -14,13 +14,7 @@
         title: string | null | undefined;
         ids: (string | null | undefined)[];
         variant?:
-            | "ghost"
-            | "default"
-            | "link"
-            | "destructive"
-            | "outline"
-            | "secondary"
-            | undefined;
+            "ghost" | "default" | "link" | "destructive" | "outline" | "secondary" | undefined;
         size?: "default" | "sm" | "lg" | "icon" | "icon-sm" | "icon-lg" | undefined;
         class?: string;
         children?: Snippet;

@@ -580,8 +580,7 @@
                                     <div class="mt-0.5 flex flex-col gap-0.5 pl-2">
                                         {#each groupTabs as tab (tab.id)}
                                             {@const IconComponent = ICON_MAP[tab.icon] as
-                                                | Component
-                                                | undefined}
+                                                Component | undefined}
                                             <Tooltip.Root>
                                                 <Tooltip.Trigger
                                                     class={cn(

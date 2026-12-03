@@ -123,8 +123,7 @@ export function getGenericOAuthProviders(
                 userInfoUrl:
                     ((config["USERINFO"] as NestedObject)?.["URL"] as string | undefined) ??
                     (((config["USER"] as NestedObject)?.["INFO"] as NestedObject)?.["URL"] as
-                        | string
-                        | undefined),
+                        string | undefined),
                 name:
                     (config["NAME"] as string) ||
                     providerId.charAt(0).toUpperCase() + providerId.slice(1),

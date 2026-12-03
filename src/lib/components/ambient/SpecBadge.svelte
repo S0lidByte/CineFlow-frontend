@@ -3,13 +3,7 @@
     import { cn } from "$lib/utils";
 
     export type SpecVariant =
-        | "resolution"
-        | "hdr"
-        | "audio"
-        | "codec"
-        | "source"
-        | "accent"
-        | "neutral";
+        "resolution" | "hdr" | "audio" | "codec" | "source" | "accent" | "neutral";
 
     export type SpecSize = "xs" | "sm" | "default" | "lg";
 
