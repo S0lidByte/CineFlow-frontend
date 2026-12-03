@@ -64,8 +64,17 @@ const configureLocals: Handle = async ({ event, resolve }) => {
 // in-memory cache prevents a redundant round-trip.
 let cachedTvdbToken: string | null = null;
 let tvdbTokenExpiresAt = 0;
+let tvdbLoginCooldownUntil = 0;
 // 29 days — TVDB tokens are valid for 30 days, refresh a day early
 const TVDB_TOKEN_TTL_MS = 29 * 24 * 60 * 60 * 1000;
+const TVDB_LOGIN_COOLDOWN_MS = 5 * 60 * 1000;
+
+export function _resetTvdbTokenState(): void {
+    cachedTvdbToken = null;
+    tvdbTokenExpiresAt = 0;
+    tvdbLoginCooldownUntil = 0;
+    tvdbTokenPromise = null;
+}
 
 export const handleTVDBCookie: Handle = async ({ event, resolve }) => {
     // Skip for static assets and internal SvelteKit requests
@@ -99,6 +108,11 @@ export const handleTVDBCookie: Handle = async ({ event, resolve }) => {
         return resolve(event);
     }
 
+    // Failure cooldown guard: do not hammer TVDB /login while cooldown is active
+    if (Date.now() < tvdbLoginCooldownUntil) {
+        return resolve(event);
+    }
+
     // Slow path: fetch a fresh token from TVDB (coalesced via shared promise)
     if (!tvdbTokenPromise) {
         const customFetch = createCustomFetch(event.fetch);
@@ -125,7 +139,8 @@ export const handleTVDBCookie: Handle = async ({ event, resolve }) => {
         // downed TVDB API with every incoming server-side request.
         // Clear any expired cached token so it is never served during outage cooldown.
         cachedTvdbToken = null;
-        tvdbTokenExpiresAt = Date.now() + 5 * 60 * 1000;
+        tvdbTokenExpiresAt = 0;
+        tvdbLoginCooldownUntil = Date.now() + TVDB_LOGIN_COOLDOWN_MS;
         // Don't block the whole request if TVDB is down
         return resolve(event);
     }
@@ -134,9 +149,11 @@ export const handleTVDBCookie: Handle = async ({ event, resolve }) => {
     if (!token) {
         logger.error("TVDB login response contained an empty token");
         cachedTvdbToken = null;
-        tvdbTokenExpiresAt = Date.now() + 5 * 60 * 1000;
+        tvdbTokenExpiresAt = 0;
+        tvdbLoginCooldownUntil = Date.now() + TVDB_LOGIN_COOLDOWN_MS;
         return resolve(event);
     }
+    tvdbLoginCooldownUntil = 0;
     cachedTvdbToken = token;
     tvdbTokenExpiresAt = Date.now() + TVDB_TOKEN_TTL_MS;
 

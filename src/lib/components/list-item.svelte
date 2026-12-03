@@ -60,7 +60,7 @@
             if (parentId) {
                 return `/details/media/${parentId}/tv${parentQueryParam}`;
             } else {
-                return "#"; // Fallback to prevent malformed routes if no parent ID exists
+                return null; // Render disabled card when no supported parent ID exists
             }
         }
 

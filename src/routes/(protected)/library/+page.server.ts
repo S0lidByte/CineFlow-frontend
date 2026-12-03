@@ -79,9 +79,6 @@ function transformItems(items: RivenLibraryItem[]) {
                 if (item.tmdb_id) {
                     id = item.tmdb_id;
                     indexer = "tmdb";
-                } else if (item.tvdb_id) {
-                    id = item.tvdb_id;
-                    indexer = "tvdb";
                 } else if (item.id != null) {
                     id = String(item.id);
                     indexer = "riven";
@@ -104,20 +101,18 @@ function transformItems(items: RivenLibraryItem[]) {
                 } else if (item.parent_ids?.tmdb_id) {
                     id = item.parent_ids.tmdb_id;
                     indexer = "tmdb";
-                } else if (item.tvdb_id) {
-                    id = item.tvdb_id;
+                } else {
+                    // Preserve card visibility with a disabled/null destination until parent IDs exist.
+                    id = null;
                     indexer = "tvdb";
-                } else if (item.tmdb_id) {
-                    id = item.tmdb_id;
-                    indexer = "tmdb";
-                } else if (item.id != null) {
-                    id = String(item.id);
-                    indexer = "riven";
                 }
             }
 
-            // Skip items without valid navigation IDs
-            if (!id || id === "") {
+            const hasValidDestination = Boolean(id && String(id) !== "");
+            if (
+                !hasValidDestination &&
+                (item.id == null || (item.type !== "season" && item.type !== "episode"))
+            ) {
                 logger.warn(
                     `Skipping item "${item.title}" (riven_id: ${item.id}, type: ${item.type}): missing required ID field`
                 );

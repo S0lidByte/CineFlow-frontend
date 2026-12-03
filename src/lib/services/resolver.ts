@@ -309,7 +309,7 @@ async function rivenToExternal(
     options: ResolveOptions,
     to: "tvdb" | "tmdb"
 ): Promise<ResolveResult> {
-    const { id, mediaType, customFetch, rivenBaseUrl, rivenApiKey, actorHeaders } = options;
+    const { id, customFetch, rivenBaseUrl, rivenApiKey, actorHeaders } = options;
 
     if (!rivenBaseUrl || !rivenApiKey) {
         logger.warn("Riven credentials not provided");
@@ -320,8 +320,7 @@ async function rivenToExternal(
         const { data, error } = await providers.riven.GET("/api/v1/items/{id}", {
             params: {
                 path: { id: String(id) },
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                query: { media_type: mediaType as any }
+                query: { media_type: "item" }
             },
             baseUrl: rivenBaseUrl,
             headers: { "x-api-key": rivenApiKey, ...(actorHeaders ?? {}) },

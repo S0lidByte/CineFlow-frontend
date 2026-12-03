@@ -94,7 +94,8 @@ export const GET: RequestHandler = async ({ fetch, locals, url }) => {
         const anilistResult = await getTrendingWithStatus(customFetch, page);
 
         if (anilistResult.success && anilistResult.data?.data?.Page?.media) {
-            const media = anilistResult.data.data.Page.media.map((item) => ({
+            const pageData = anilistResult.data.data.Page;
+            const media = pageData.media.map((item) => ({
                 id: item.id,
                 title: item.title.english || item.title.romaji || item.title.native || "",
                 poster_path: item.coverImage?.large || null,
@@ -102,12 +103,23 @@ export const GET: RequestHandler = async ({ fetch, locals, url }) => {
                 year: item.seasonYear ?? "N/A",
                 indexer: "anilist" as const
             }));
+            const pageInfo = pageData.pageInfo;
+            const totalPages =
+                typeof pageInfo?.lastPage === "number" && pageInfo.lastPage > 0
+                    ? pageInfo.lastPage
+                    : pageInfo?.hasNextPage === false || media.length === 0
+                      ? page
+                      : undefined;
+            const totalResults =
+                typeof pageInfo?.total === "number" && pageInfo.total >= 0
+                    ? pageInfo.total
+                    : undefined;
 
             return json({
                 results: media,
                 page,
-                total_pages: media.length > 0 ? page + 1 : page,
-                total_results: media.length,
+                ...(totalPages !== undefined ? { total_pages: totalPages } : {}),
+                ...(totalResults !== undefined ? { total_results: totalResults } : {}),
                 data: {
                     Page: {
                         media

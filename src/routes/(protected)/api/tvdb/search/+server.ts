@@ -1,11 +1,27 @@
 import type { RequestHandler } from "./$types";
 import { json, error } from "@sveltejs/kit";
 import providers from "$lib/providers";
+import { TVDB_GENRE_MAP } from "$lib/providers/parser";
 import * as dateUtils from "$lib/utils/date";
 import { createCustomFetch } from "$lib/custom-fetch";
 import { createScopedLogger } from "$lib/logger";
 
 const logger = createScopedLogger("tvdb-search");
+
+const LOWER_TVDB_GENRE_IDS = new Map<string, string>(
+    Object.entries(TVDB_GENRE_MAP).map(([name, id]) => [name.toLowerCase(), String(id)])
+);
+LOWER_TVDB_GENRE_IDS.set("sci-fi", "878");
+
+function addGenreAliases(tokens: Set<string>, rawName: string): void {
+    const norm = rawName.trim().toLowerCase();
+    if (!norm) return;
+    tokens.add(norm);
+    const mappedId = LOWER_TVDB_GENRE_IDS.get(norm);
+    if (mappedId) {
+        tokens.add(mappedId);
+    }
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function extractGenreTokens(item: any): Set<string> {
@@ -13,14 +29,12 @@ function extractGenreTokens(item: any): Set<string> {
     const rawGenres = Array.isArray(item?.genres) ? item.genres : [];
     for (const entry of rawGenres) {
         if (typeof entry === "string" || typeof entry === "number") {
-            const norm = String(entry).trim().toLowerCase();
-            if (norm) tokens.add(norm);
+            addGenreAliases(tokens, String(entry));
         } else if (entry && typeof entry === "object") {
             for (const key of ["id", "name", "slug"] as const) {
                 const val = entry[key];
                 if (val !== undefined && val !== null) {
-                    const norm = String(val).trim().toLowerCase();
-                    if (norm) tokens.add(norm);
+                    addGenreAliases(tokens, String(val));
                 }
             }
         }
