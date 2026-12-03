@@ -8,11 +8,15 @@
         value: string;
     };
 
-    let { options, value, onchange } = $props<{
+    let {
+        options,
+        value,
+        onchange
+    }: {
         options: Option[];
         value: string | undefined;
         onchange: (value: string) => void;
-    }>();
+    } = $props();
 
     let elements: HTMLElement[] = $state([]);
     let container = $state<HTMLElement | null>(null);

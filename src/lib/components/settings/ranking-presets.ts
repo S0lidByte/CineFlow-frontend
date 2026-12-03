@@ -4,12 +4,7 @@
  * never hardcoded as engine overrides.
  */
 export type RankingPresetId =
-    | "balanced"
-    | "webdl"
-    | "strict"
-    | "anime_dub"
-    | "remux_max"
-    | "kids_safe";
+    "balanced" | "webdl" | "strict" | "anime_dub" | "remux_max" | "kids_safe";
 
 export interface ScrapingHint {
     path: string;

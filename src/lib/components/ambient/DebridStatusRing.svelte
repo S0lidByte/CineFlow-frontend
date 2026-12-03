@@ -53,12 +53,7 @@
     };
 
     type NormalizedDebridStatus =
-        | "cached"
-        | "downloading"
-        | "uncached"
-        | "error"
-        | "loading"
-        | "unknown";
+        "cached" | "downloading" | "uncached" | "error" | "loading" | "unknown";
 
     const normalizedStatus = $derived.by<NormalizedDebridStatus>(() => {
         switch (status) {

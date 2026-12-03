@@ -15,8 +15,7 @@ export interface ManualScrapeActions {
 export type SessionActionRequestBody = components["schemas"]["SessionActionRequest"];
 export type AutoScrapeRequestBody = components["schemas"]["AutoScrapeRequest"];
 export type FileDataPayload =
-    | components["schemas"]["DebridFile"]
-    | components["schemas"]["ShowFileData"];
+    components["schemas"]["DebridFile"] | components["schemas"]["ShowFileData"];
 
 export function getActionError(error: unknown, fallback: string): string {
     if (typeof error === "string" && error.trim()) {

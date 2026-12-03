@@ -4672,9 +4672,7 @@ export interface components {
             action: "select_files" | "update_attributes" | "abort" | "complete";
             /** File Data */
             file_data?:
-                | components["schemas"]["DebridFile"]
-                | components["schemas"]["ShowFileData"]
-                | null;
+                components["schemas"]["DebridFile"] | components["schemas"]["ShowFileData"] | null;
             files?: components["schemas"]["Container"] | null;
         };
         /**
@@ -4927,8 +4925,7 @@ export interface components {
              * @description Playback streaming decision (direct_play, direct_stream, transcode)
              */
             decision?:
-                | ("direct_play" | "direct_stream" | "transcode" | "direct" | "unknown")
-                | null;
+                ("direct_play" | "direct_stream" | "transcode" | "direct" | "unknown") | null;
             /**
              * Is Active
              * @description Whether the stream is actively reading or connected
