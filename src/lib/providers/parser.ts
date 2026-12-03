@@ -344,7 +344,7 @@ export function transformTMDBList(
 }
 
 // Map TVDB genre strings to TMDB Integer IDs
-const TVDB_GENRE_MAP: Record<string, number> = {
+export const TVDB_GENRE_MAP: Record<string, number> = {
     Action: 28,
     Adventure: 12,
     Animation: 16,

@@ -23,7 +23,9 @@
     let normalizedType = $derived.by(() => {
         let t = type;
         if (indexer === "anilist" && !t) t = data.media_type;
-        if ((indexer === "tvdb" || indexer === "tmdb") && t === "show") t = "tv";
+        if ((indexer === "tvdb" || indexer === "tmdb" || indexer === "riven") && t === "show") {
+            t = "tv";
+        }
         // Ensure type is set if only in data
         if (!t && data.media_type) t = data.media_type;
         return t;
@@ -58,7 +60,7 @@
             if (parentId) {
                 return `/details/media/${parentId}/tv${parentQueryParam}`;
             } else {
-                return "#"; // Fallback to prevent malformed routes if no parent ID exists
+                return null; // Render disabled card when no supported parent ID exists
             }
         }
 

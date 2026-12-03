@@ -21,9 +21,11 @@ interface RivenLibraryItem {
     state?: string | null;
     tmdb_id?: string | null;
     tvdb_id?: string | null;
+    imdb_id?: string | null;
     parent_ids?: {
         tmdb_id?: string | null;
         tvdb_id?: string | null;
+        imdb_id?: string | null;
     } | null;
     poster_path?: string | null;
     aired_at?: string | null;
@@ -70,25 +72,47 @@ function transformItems(items: RivenLibraryItem[]) {
     return items
         .map((item) => {
             // Determine ID and indexer for navigation
-            // Movies use TMDB, Shows use TVDB (skip resolution)
             let id: string | number | null = null;
-            let indexer: "tmdb" | "tvdb" = "tmdb";
+            let indexer: "tmdb" | "tvdb" | "riven" = "tmdb";
 
             if (item.type === "movie") {
-                id = item.tmdb_id ?? null;
-                indexer = "tmdb";
+                if (item.tmdb_id) {
+                    id = item.tmdb_id;
+                    indexer = "tmdb";
+                } else if (item.id != null) {
+                    id = String(item.id);
+                    indexer = "riven";
+                }
             } else if (item.type === "show") {
-                // Shows use TVDB directly - skip TMDB->TVDB resolution
-                id = item.tvdb_id ?? null;
-                indexer = "tvdb";
+                if (item.tvdb_id) {
+                    id = item.tvdb_id;
+                    indexer = "tvdb";
+                } else if (item.tmdb_id) {
+                    id = item.tmdb_id;
+                    indexer = "tmdb";
+                } else if (item.id != null) {
+                    id = String(item.id);
+                    indexer = "riven";
+                }
             } else if (item.type === "season" || item.type === "episode") {
-                // Seasons/episodes use parent's TVDB ID
-                id = item.parent_ids?.tvdb_id ?? null;
-                indexer = "tvdb";
+                if (item.parent_ids?.tvdb_id) {
+                    id = item.parent_ids.tvdb_id;
+                    indexer = "tvdb";
+                } else if (item.parent_ids?.tmdb_id) {
+                    id = item.parent_ids.tmdb_id;
+                    indexer = "tmdb";
+                } else {
+                    // Preserve card visibility with a disabled/null destination until parent IDs exist.
+                    id = null;
+                    indexer = "tvdb";
+                }
             }
 
-            // Skip items without valid navigation IDs
-            if (!id || id === "") {
+            const hasValidDestination = Boolean(id && String(id) !== "");
+            if (
+                !hasValidDestination &&
+                (item.id == null || (item.type !== "season" && item.type !== "episode"))
+            ) {
                 logger.warn(
                     `Skipping item "${item.title}" (riven_id: ${item.id}, type: ${item.type}): missing required ID field`
                 );
@@ -104,6 +128,7 @@ function transformItems(items: RivenLibraryItem[]) {
                 indexer,
                 type: getItemType(item.type),
                 riven_id: item.id,
+                parent_ids: item.parent_ids ?? null,
                 state: item.state ?? null,
                 badge: getStateBadge(item.state),
                 media_metadata: item.media_metadata ?? null,

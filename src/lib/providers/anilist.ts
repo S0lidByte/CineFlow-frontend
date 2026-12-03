@@ -2,9 +2,18 @@ import { createScopedLogger } from "$lib/logger";
 
 const logger = createScopedLogger("anilist");
 
+export type AnilistPageInfo = {
+    total?: number | null;
+    currentPage?: number | null;
+    lastPage?: number | null;
+    hasNextPage?: boolean | null;
+    perPage?: number | null;
+};
+
 export type AnilistTrendingResponse = {
     data: {
         Page: {
+            pageInfo?: AnilistPageInfo | null;
             media: AnilistTrendingMediaItem[];
         };
     };
@@ -29,6 +38,13 @@ export const ANILIST_BASE_URL = "https://graphql.anilist.co";
 const getTrendingQuery = (page: number, perPage: number = 20) => `
 query {
   Page(page: ${page}, perPage: ${perPage}) {
+    pageInfo {
+      total
+      currentPage
+      lastPage
+      hasNextPage
+      perPage
+    }
     media(type: ANIME, sort: TRENDING_DESC) {
       id
       title {

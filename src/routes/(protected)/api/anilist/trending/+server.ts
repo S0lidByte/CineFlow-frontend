@@ -44,6 +44,11 @@ async function fetchTMDBFallback(fetchFn: typeof fetch, page: number) {
             page: data.page ?? page,
             total_pages: data.total_pages ?? 1,
             total_results: data.total_results ?? results.length,
+            data: {
+                Page: {
+                    media: results
+                }
+            },
             source: "tmdb_fallback"
         };
     }
@@ -78,6 +83,7 @@ export const GET: RequestHandler = async ({ fetch, locals, url }) => {
                 page,
                 total_pages: 1,
                 total_results: 0,
+                data: { Page: { media: [] } },
                 error: "Upstream providers unavailable",
                 source: "none"
             });
@@ -88,7 +94,8 @@ export const GET: RequestHandler = async ({ fetch, locals, url }) => {
         const anilistResult = await getTrendingWithStatus(customFetch, page);
 
         if (anilistResult.success && anilistResult.data?.data?.Page?.media) {
-            const media = anilistResult.data.data.Page.media.map((item) => ({
+            const pageData = anilistResult.data.data.Page;
+            const media = pageData.media.map((item) => ({
                 id: item.id,
                 title: item.title.english || item.title.romaji || item.title.native || "",
                 poster_path: item.coverImage?.large || null,
@@ -96,8 +103,23 @@ export const GET: RequestHandler = async ({ fetch, locals, url }) => {
                 year: item.seasonYear ?? "N/A",
                 indexer: "anilist" as const
             }));
+            const pageInfo = pageData.pageInfo;
+            const totalPages =
+                typeof pageInfo?.lastPage === "number" && pageInfo.lastPage > 0
+                    ? pageInfo.lastPage
+                    : pageInfo?.hasNextPage === false || media.length === 0
+                      ? page
+                      : undefined;
+            const totalResults =
+                typeof pageInfo?.total === "number" && pageInfo.total >= 0
+                    ? pageInfo.total
+                    : undefined;
 
             return json({
+                results: media,
+                page,
+                ...(totalPages !== undefined ? { total_pages: totalPages } : {}),
+                ...(totalResults !== undefined ? { total_results: totalResults } : {}),
                 data: {
                     Page: {
                         media
@@ -136,6 +158,7 @@ export const GET: RequestHandler = async ({ fetch, locals, url }) => {
                 page,
                 total_pages: 1,
                 total_results: 0,
+                data: { Page: { media: [] } },
                 error: "Upstream providers unavailable",
                 source: "none"
             });
