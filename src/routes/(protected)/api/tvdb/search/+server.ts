@@ -7,6 +7,35 @@ import { createScopedLogger } from "$lib/logger";
 
 const logger = createScopedLogger("tvdb-search");
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function extractGenreTokens(item: any): Set<string> {
+    const tokens = new Set<string>();
+    const rawGenres = Array.isArray(item?.genres) ? item.genres : [];
+    for (const entry of rawGenres) {
+        if (typeof entry === "string" || typeof entry === "number") {
+            const norm = String(entry).trim().toLowerCase();
+            if (norm) tokens.add(norm);
+        } else if (entry && typeof entry === "object") {
+            for (const key of ["id", "name", "slug"] as const) {
+                const val = entry[key];
+                if (val !== undefined && val !== null) {
+                    const norm = String(val).trim().toLowerCase();
+                    if (norm) tokens.add(norm);
+                }
+            }
+        }
+    }
+    return tokens;
+}
+
+function parseGenreFilterList(raw: unknown): string[] {
+    if (raw === undefined || raw === null) return [];
+    return String(raw)
+        .split(/[,|]/)
+        .map((part) => part.trim().toLowerCase())
+        .filter(Boolean);
+}
+
 /**
  * Apply server-side filters to TVDB results
  */
@@ -16,7 +45,20 @@ function applyServerFilters(items: any[], filters: Record<string, any>): any[] {
         return items;
     }
 
+    const withGenres = parseGenreFilterList(filters.with_genres);
+    const withoutGenres = parseGenreFilterList(filters.without_genres);
+
     return items.filter((item) => {
+        if (withGenres.length > 0 || withoutGenres.length > 0) {
+            const itemGenres = extractGenreTokens(item);
+            if (withoutGenres.some((g) => itemGenres.has(g))) {
+                return false;
+            }
+            if (withGenres.length > 0 && !withGenres.some((g) => itemGenres.has(g))) {
+                return false;
+            }
+        }
+
         // Vote average filtering (if TVDB provides ratings)
         if (filters["vote_average.gte"] !== undefined) {
             if (!item.vote_average || item.vote_average < Number(filters["vote_average.gte"])) {
@@ -74,7 +116,8 @@ export const GET: RequestHandler = async ({ fetch, locals, url, cookies }) => {
 
     // Extract all TVDB search parameters from URL
     const query = url.searchParams.get("query") || url.searchParams.get("q");
-    const type = url.searchParams.get("type") || "series";
+    const rawType = url.searchParams.get("type") || "series";
+    const normalizedRequestType = rawType === "tv" ? "series" : rawType;
     const year = url.searchParams.get("year");
     const company = url.searchParams.get("company");
     const country = url.searchParams.get("country");
@@ -90,6 +133,8 @@ export const GET: RequestHandler = async ({ fetch, locals, url, cookies }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const clientFilters: Record<string, any> = {};
     const CLIENT_FILTERABLE = new Set([
+        "with_genres",
+        "without_genres",
         "vote_average.gte",
         "vote_average.lte",
         "vote_count.gte",
@@ -127,10 +172,12 @@ export const GET: RequestHandler = async ({ fetch, locals, url, cookies }) => {
     try {
         // Build query parameters - only include defined values
         const searchParams: Record<string, string | number> = {
-            type: type,
             limit: limit,
             offset: offset
         };
+        if (normalizedRequestType !== "all") {
+            searchParams.type = normalizedRequestType;
+        }
 
         if (query) searchParams.query = query;
         if (year) searchParams.year = parseInt(year);
@@ -158,20 +205,37 @@ export const GET: RequestHandler = async ({ fetch, locals, url, cookies }) => {
             error(500, "Failed to search TVDB");
         }
 
+        const mapMediaType = (tvdbType: unknown): string => {
+            if (tvdbType === "movie") return "movie";
+            if (tvdbType === "person") return "person";
+            if (tvdbType === "company") return "company";
+            if (tvdbType === "series") return "tv";
+            if (normalizedRequestType === "movie") return "movie";
+            if (normalizedRequestType === "person") return "person";
+            if (normalizedRequestType === "company") return "company";
+            return "tv";
+        };
+
         const transformedResults = (searchResult.data?.data || [])
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            .filter((item: any) => item.type === "series")
+            .filter(
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                (item: any) =>
+                    normalizedRequestType === "all" ||
+                    !item.type ||
+                    item.type === normalizedRequestType
+            )
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             .map((item: any) => ({
-                id: item.tvdb_id,
+                id: item.tvdb_id || item.id,
                 title: item.translations?.eng || item.name || "Unknown",
                 poster_path: item.image_url || null,
-                media_type: "tv",
+                media_type: mapMediaType(item.type),
                 year: item.year || (dateUtils.getYearFromISO(item.first_air_time) ?? "N/A"),
                 vote_average: null,
                 vote_count: null,
                 overview: item.overview || null,
                 first_air_date: item.first_air_time || null,
+                genres: Array.isArray(item.genres) ? item.genres : [],
                 indexer: "tvdb"
             }));
 

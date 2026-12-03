@@ -44,6 +44,11 @@ async function fetchTMDBFallback(fetchFn: typeof fetch, page: number) {
             page: data.page ?? page,
             total_pages: data.total_pages ?? 1,
             total_results: data.total_results ?? results.length,
+            data: {
+                Page: {
+                    media: results
+                }
+            },
             source: "tmdb_fallback"
         };
     }
@@ -78,6 +83,7 @@ export const GET: RequestHandler = async ({ fetch, locals, url }) => {
                 page,
                 total_pages: 1,
                 total_results: 0,
+                data: { Page: { media: [] } },
                 error: "Upstream providers unavailable",
                 source: "none"
             });
@@ -98,6 +104,10 @@ export const GET: RequestHandler = async ({ fetch, locals, url }) => {
             }));
 
             return json({
+                results: media,
+                page,
+                total_pages: media.length > 0 ? page + 1 : page,
+                total_results: media.length,
                 data: {
                     Page: {
                         media
@@ -136,6 +146,7 @@ export const GET: RequestHandler = async ({ fetch, locals, url }) => {
                 page,
                 total_pages: 1,
                 total_results: 0,
+                data: { Page: { media: [] } },
                 error: "Upstream providers unavailable",
                 source: "none"
             });

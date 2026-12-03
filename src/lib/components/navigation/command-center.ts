@@ -602,7 +602,7 @@ export async function searchTmdbCatalog(
                 const year = t.first_air_date ? new Date(t.first_air_date).getFullYear() : "N/A";
                 results.push({
                     id: t.id,
-                    title: t.name || t.original_name || "Untitled",
+                    title: t.title || t.name || t.original_name || "Untitled",
                     year: Number.isNaN(year) ? "N/A" : year,
                     media_type: "tv",
                     poster_path: t.poster_path

@@ -67,7 +67,7 @@ let tvdbTokenExpiresAt = 0;
 // 29 days — TVDB tokens are valid for 30 days, refresh a day early
 const TVDB_TOKEN_TTL_MS = 29 * 24 * 60 * 60 * 1000;
 
-const handleTVDBCookie: Handle = async ({ event, resolve }) => {
+export const handleTVDBCookie: Handle = async ({ event, resolve }) => {
     // Skip for static assets and internal SvelteKit requests
     if (
         event.url.pathname.startsWith("/_app/") ||
@@ -123,12 +123,20 @@ const handleTVDBCookie: Handle = async ({ event, resolve }) => {
         logger.error("Failed to login to TVDB", { error: tvdbLogin?.error });
         // FIX-25: Debounce retries for 5 minutes on failure to avoid hammering a
         // downed TVDB API with every incoming server-side request.
+        // Clear any expired cached token so it is never served during outage cooldown.
+        cachedTvdbToken = null;
         tvdbTokenExpiresAt = Date.now() + 5 * 60 * 1000;
         // Don't block the whole request if TVDB is down
         return resolve(event);
     }
 
     const token = tvdbLogin.data?.data?.token || "";
+    if (!token) {
+        logger.error("TVDB login response contained an empty token");
+        cachedTvdbToken = null;
+        tvdbTokenExpiresAt = Date.now() + 5 * 60 * 1000;
+        return resolve(event);
+    }
     cachedTvdbToken = token;
     tvdbTokenExpiresAt = Date.now() + TVDB_TOKEN_TTL_MS;
 
