@@ -4,6 +4,13 @@
 
 * Streams now distinguishes base read-ahead from the adaptive target, explains cache limits at mount, and labels binary rates in MiB/s. Older servers can omit the new telemetry.
 
+## [1.43.0](https://github.com/S0lidByte/CineFlow-frontend/compare/riven-frontend-v1.42.2...riven-frontend-v1.43.0) (2026-12-14)
+
+
+### Features
+
+* **telemetry:** clarify stream budgets and throughput ([e422ece](https://github.com/S0lidByte/CineFlow-frontend/commit/e422ece95448cdeae85980f2dfe492a298c9ba51))
+
 ## [1.42.2](https://github.com/S0lidByte/CineFlow-frontend/compare/riven-frontend-v1.42.1...riven-frontend-v1.42.2) (2026-12-03)
 
 
