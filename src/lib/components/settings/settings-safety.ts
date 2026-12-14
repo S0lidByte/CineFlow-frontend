@@ -9,7 +9,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Calculate the maximum sequential read-ahead work configured per stream. */
+/** Configured fallback budget, not the adaptive target or the buffered amount. */
 export function getStreamReadAhead(root: unknown): StreamReadAhead | null {
     if (!isRecord(root) || !isRecord(root.stream)) return null;
 

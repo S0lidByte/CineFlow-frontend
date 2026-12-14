@@ -1851,6 +1851,7 @@ export interface components {
          * @description System-wide aggregated playback and VFS cache metrics.
          */
         AggregatePlaybackMetrics: {
+            cache_limits?: components["schemas"]["CacheTierLimit"][];
             /**
              * Active Pool Connections
              * @description Active upstream HTTP connections in Trio/async pool
@@ -1889,13 +1890,13 @@ export interface components {
             cdn_refresh_count: number;
             /**
              * Current Total Throughput Mbps
-             * @description Total aggregate network transfer throughput across all active streams (MB/s)
+             * @description Total rate delivered to active readers (MiB/s; legacy field name)
              * @default 0
              */
             current_total_throughput_mbps: number;
             /**
              * Current Total Upstream Throughput Mbps
-             * @description Total aggregate upstream CDN download throughput across all active streams (MB/s)
+             * @description Total upstream CDN download rate (MiB/s; legacy field name)
              * @default 0
              */
             current_total_upstream_throughput_mbps: number;
@@ -2254,6 +2255,14 @@ export interface components {
              * @description Name of backup file in db_snapshot folder to restore from
              */
             filename?: string | null;
+        };
+        /** Budget resolved at the last VFS mount, not current occupancy. */
+        CacheTierLimit: {
+            tier: "warm" | "hot";
+            is_tmpfs: boolean;
+            configured_bytes: number;
+            effective_bytes: number;
+            limited_by?: string | null;
         };
         /** CalendarResponse */
         CalendarResponse: {
@@ -2646,7 +2655,7 @@ export interface components {
             /**
              * Cache Dir
              * Format: path
-             * @description Warm (or sole) directory for caching downloaded chunks. Default /dev/shm/riven-cache is RAM-backed (tmpfs): large budgets can OOM-kill the process (bare 'Killed'). Prefer a disk path under your data volume for large warm caches. On tmpfs, effective size is limited by tmpfs_cache_max_mb (default 1 GiB) and half of free shm.
+             * @description Warm (or sole) directory for caching downloaded chunks. Default /dev/shm/riven-cache is RAM-backed (tmpfs): large budgets can OOM-kill the process (bare 'Killed'). Prefer a disk path under your data volume for large warm caches. On tmpfs, effective size is limited by tmpfs_cache_max_mb (default 1 GiB), free space and memory headroom.
              * @default \dev\shm\riven-cache
              */
             cache_dir: string;
@@ -2664,7 +2673,7 @@ export interface components {
             cache_hot_dir?: string | null;
             /**
              * Cache Max Size Mb
-             * @description Maximum warm (or sole) cache size in MB (10 GiB default on disk). When cache_dir is on tmpfs (/dev/shm), effective size is also limited by tmpfs_cache_max_mb and half of free shm.
+             * @description Warm (or sole) cache budget in MiB (10 GiB default). Disk capacity and free space or tmpfs safety limits can reduce it at mount. See Streams for the effective limit.
              * @default 10240
              */
             cache_max_size_mb: number;
@@ -2744,7 +2753,7 @@ export interface components {
             show_dir_template: string;
             /**
              * Tmpfs Cache Max Mb
-             * @description Hard ceiling in MB when cache_dir or cache_hot_dir is on tmpfs/ramfs (default 1024 = 1 GiB). Raise to e.g. 10240 for a ~10 GiB RAM hot cache, and size Docker shm_size / mem_limit so mem_limit >= this budget + 2–4 GiB headroom. Still clamped to half of reported free space on that mount.
+             * @description Ceiling in MiB for tmpfs (default 1024 = 1 GiB). At mount, the backend also caps each tier at half the available tmpfs space and the container memory limit minus 1536 MiB, when known.
              * @default 1024
              */
             tmpfs_cache_max_mb: number;
@@ -3912,6 +3921,12 @@ export interface components {
              */
             semantics: string;
         };
+        /** Adaptive target (initially the configured fallback), not downloaded data. */
+        PrefetchWindow: {
+            chunk_size_bytes: number;
+            configured_chunks: number;
+            window_chunks: number;
+        };
         /** PollTransfersResponse */
         PollTransfersResponse: {
             /** Ingested */
@@ -4810,7 +4825,7 @@ export interface components {
             activity_timeout_seconds: number;
             /**
              * Chunk Size Mb
-             * @description Chunk size in MB for streaming downloads (1 MB default). Prefer 6–8 MB for 4K / remux single-title, or 4–8 MB for multi-title with a disk cache: the entire chunk must finish downloading before it can be read. Very large values (e.g. 50–80 MB) hurt concurrent cold starts and amplify cache/FUSE stalls — use prefetch_chunks instead.
+             * @description Chunk size in MiB for streaming downloads (1 MiB default). Prefer 6–8 MiB for 4K / remux single-title, or 4–8 MiB for multi-title with a disk cache: the entire chunk must finish downloading before it can be read. Very large values (e.g. 50–80 MiB) hurt concurrent cold starts and amplify cache/FUSE stalls — use prefetch_chunks instead.
              * @default 1
              */
             chunk_size_mb: number;
@@ -4841,7 +4856,7 @@ export interface components {
             parallel_prefetch_workers: 1 | 2 | 4;
             /**
              * Prefetch Chunks
-             * @description On sequential body playback, fetch this many uncached chunks ahead of the playhead (default 12; 0 disables). Total read-ahead work is prefetch_chunks × chunk_size_mb per stream (12 MB at the 1 MB × 12 defaults). For higher-throughput playback, tune toward 96–128 MB. Values above 256 MB are aggressive during resume/seek.
+             * @description Base read-ahead in chunks (default 12; 0 disables). Multiply by chunk size in MiB for the base budget per stream. The adaptive target shown in Streams can differ from this budget.
              * @default 12
              */
             prefetch_chunks: number;
@@ -4869,6 +4884,7 @@ export interface components {
          * @description Real-time metric snapshot for an active VFS or HTTP media stream.
          */
         StreamSessionMetric: {
+            prefetch?: components["schemas"]["PrefetchWindow"] | null;
             /**
              * Active Body Responses
              * @description Currently open upstream HTTP body responses
@@ -4916,7 +4932,7 @@ export interface components {
             client_user_agent?: string | null;
             /**
              * Current Throughput Mbps
-             * @description Instantaneous network transfer rate in megabytes per second (MB/s) over rolling window
+             * @description Rolling rate delivered to the reader (MiB/s; legacy field name)
              * @default 0
              */
             current_throughput_mbps: number;
@@ -5034,7 +5050,7 @@ export interface components {
             upstream_bytes: number;
             /**
              * Upstream Throughput Mbps
-             * @description Instantaneous upstream CDN download throughput in megabytes per second (MB/s) over rolling window
+             * @description Rolling upstream CDN download rate (MiB/s; legacy field name)
              * @default 0
              */
             upstream_throughput_mbps: number;

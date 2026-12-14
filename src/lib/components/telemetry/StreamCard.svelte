@@ -1,4 +1,9 @@
 <script lang="ts">
+    import {
+        formatBytes,
+        formatThroughput,
+        formatPrefetch
+    } from "$lib/components/telemetry/playback-display";
     import { onMount, onDestroy } from "svelte";
     import Film from "@lucide/svelte/icons/film";
     import User from "@lucide/svelte/icons/user";
@@ -30,18 +35,6 @@
     onDestroy(() => {
         if (timer) clearInterval(timer);
     });
-
-    function formatBytes(bytes: number): string {
-        if (!bytes || bytes === 0) return "0 B";
-        const k = 1024;
-        const sizes = ["B", "KB", "MB", "GB", "TB"];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
-    }
-
-    function formatThroughput(mbps: number): string {
-        return `${(mbps || 0).toFixed(2)} MB/s`;
-    }
 
     function formatDuration(startedAt: string | Date | undefined): string {
         if (!startedAt) return "0s";
@@ -243,7 +236,7 @@
             <div class="flex flex-col">
                 <span class="text-muted-foreground flex items-center gap-1 text-[11px] font-medium">
                     <Zap class="size-3 text-amber-400" />
-                    Transfer Rate
+                    Reader Rate
                 </span>
                 <span class="text-foreground mt-0.5 font-mono text-sm font-bold">
                     {formatThroughput(stream.current_throughput_mbps)}
@@ -275,6 +268,16 @@
                 </span>
             </div>
         </div>
+
+        {#if stream.prefetch}
+            <div class="text-muted-foreground mt-3 text-xs">
+                <span class="text-foreground font-medium">Read-ahead</span>
+                <p>{formatPrefetch(stream.prefetch)}</p>
+                {#if stream.prefetch.configured_chunks > 0}
+                    <p>The target starts at the base. It is not the amount already buffered.</p>
+                {/if}
+            </div>
+        {/if}
 
         <!-- Footer Stream ID -->
         <div class="text-muted-foreground/60 mt-3 flex items-center justify-between text-[10px]">

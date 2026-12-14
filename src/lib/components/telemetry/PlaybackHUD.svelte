@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatBytes, formatThroughput } from "$lib/components/telemetry/playback-display";
     import { playbackTelemetryStore } from "$lib/stores/playback-telemetry.svelte";
     import Activity from "@lucide/svelte/icons/activity";
     import Zap from "@lucide/svelte/icons/zap";
@@ -13,18 +14,6 @@
         activeStreams: playbackTelemetryStore.activeStreams,
         recentEvents: playbackTelemetryStore.recentEvents
     });
-
-    function formatBytes(bytes: number): string {
-        if (!bytes || bytes === 0) return "0 B";
-        const k = 1024;
-        const sizes = ["B", "KB", "MB", "GB", "TB"];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
-    }
-
-    function formatThroughput(mbps: number): string {
-        return `${(mbps || 0).toFixed(2)} MB/s`;
-    }
 
     function formatTime(isoStr?: string | null): string {
         if (!isoStr) return "-";
@@ -102,7 +91,7 @@
                 class="text-muted-foreground flex items-center justify-between text-xs font-medium">
                 <span class="flex items-center gap-1.5">
                     <Zap class="size-3.5 text-amber-400" />
-                    Transfer Rate
+                    Reader Rate
                 </span>
                 <span class="text-muted-foreground font-mono text-[10px]">5s window</span>
             </div>
@@ -193,7 +182,7 @@
                     <span>Live Stream Sessions ({activeStreams.length})</span>
                 </div>
                 <div class="text-muted-foreground font-mono text-[11px]">
-                    Instant Throughput (MB/s)
+                    Instant Throughput (MiB/s)
                 </div>
             </div>
             <div class="divide-y divide-white/5">

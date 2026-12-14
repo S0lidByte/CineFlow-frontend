@@ -397,14 +397,21 @@
         class="mb-4 border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100"
         role="alert">
         <AlertCircle class="size-4 text-amber-500" />
-        <AlertTitle>Read-ahead budget: {streamReadAhead.totalMb} MB per stream</AlertTitle>
+        <AlertTitle>Base read-ahead: {streamReadAhead.totalMb} MiB per stream</AlertTitle>
         <AlertDescription class="text-amber-900/80 dark:text-amber-100/80">
-            {streamReadAhead.chunkSizeMb} MB chunks × {streamReadAhead.prefetchChunks} prefetched chunks
-            is aggressive during resume and seek. Start with 12–16 prefetch chunks ({streamReadAhead.chunkSizeMb *
-                12}–{streamReadAhead.chunkSizeMb * 16}
-            MB) and increase only if playback still starves.
+            {streamReadAhead.chunkSizeMb} MiB × {streamReadAhead.prefetchChunks} chunks is aggressive
+            during resume and seek. See Streams for the adaptive target.
         </AlertDescription>
     </Alert>
+{:else if activeTabId === "ops" && streamReadAhead}
+    <p class="text-muted-foreground mb-4 text-sm">
+        {#if streamReadAhead.prefetchChunks === 0}
+            Prefetch disabled.
+        {:else}
+            Base read-ahead: {streamReadAhead.chunkSizeMb} MiB × {streamReadAhead.prefetchChunks} chunks
+            = {streamReadAhead.totalMb} MiB per stream. See Streams for the adaptive target.
+        {/if}
+    </p>
 {/if}
 
 {#if activeTabId === "filesystem" && bareTmpfsCacheRoots.length > 0}

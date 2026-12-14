@@ -1,4 +1,10 @@
 <script lang="ts">
+    import {
+        cacheLimitReason,
+        formatBudget,
+        formatBytes,
+        formatThroughput
+    } from "$lib/components/telemetry/playback-display";
     import { onMount, onDestroy } from "svelte";
     import PageShell from "$lib/components/page-shell.svelte";
     import { Button } from "$lib/components/ui/button/index.js";
@@ -31,18 +37,6 @@
     onDestroy(() => {
         playbackTelemetryStore.disconnect();
     });
-
-    function formatBytes(bytes: number): string {
-        if (!bytes || bytes === 0) return "0 B";
-        const k = 1024;
-        const sizes = ["B", "KB", "MB", "GB", "TB"];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
-    }
-
-    function formatThroughput(mbps: number): string {
-        return `${(mbps || 0).toFixed(2)} MB/s`;
-    }
 
     async function handleRefresh() {
         await playbackTelemetryStore.fetchSnapshot();
@@ -156,7 +150,7 @@
                     class="text-muted-foreground flex items-center justify-between text-xs font-medium">
                     <span class="flex items-center gap-1.5">
                         <Zap class="size-3.5 text-amber-400" />
-                        Total Transfer Rate
+                        Total Reader Rate
                     </span>
                     <span class="text-muted-foreground font-mono text-[10px]">5s avg</span>
                 </div>
@@ -209,6 +203,30 @@
                 </div>
             </div>
         </div>
+
+        {#if aggregate?.cache_limits?.length}
+            <section class="rounded-lg border p-4 text-sm">
+                <h2 class="mb-2 font-medium">Cache limits at last mount</h2>
+                {#each aggregate.cache_limits as limit (limit.tier)}
+                    {@const reason = cacheLimitReason(limit)}
+                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-1">
+                        <span class="font-medium">
+                            {limit.tier === "hot" ? "Hot" : "Warm"} ({limit.is_tmpfs
+                                ? "tmpfs"
+                                : "disk"})
+                        </span>
+                        <span class="text-muted-foreground">
+                            Requested {formatBudget(limit.configured_bytes)}
+                        </span>
+                        <span>Effective {formatBudget(limit.effective_bytes)}</span>
+                        {#if reason}
+                            <span class="text-amber-700 dark:text-amber-400"
+                                >Limited: {reason}</span>
+                        {/if}
+                    </div>
+                {/each}
+            </section>
+        {/if}
 
         <!-- Error Banner -->
         {#if error}
